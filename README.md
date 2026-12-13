@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/frankfang2009/meeting-room-reservation-system/actions/workflows/ci.yml/badge.svg)](https://github.com/frankfang2009/meeting-room-reservation-system/actions/workflows/ci.yml) [![CodeQL](https://github.com/frankfang2009/meeting-room-reservation-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/frankfang2009/meeting-room-reservation-system/actions/workflows/codeql.yml)
 
-一个面向可信局域网、可自托管的会议室/笔录室预约系统。当前主线 V2.5.1 使用 React、Flask 与 SQLite，提供共享日历、预约管理、数据中心与办件明细 CSV、公开大屏、用户与房间管理、备份恢复、离线帮助中心、Windows 全新安装与离线累计升级链，以及可直接下载的 macOS 自托管版。
+一个面向可信局域网、可自托管的会议室/笔录室预约系统。V2.5.2 源码使用 React、Flask 与 SQLite，提供共享日历、预约管理、数据中心与办件明细 CSV、公开大屏、用户与房间管理、备份恢复、离线帮助中心、Windows 全新安装与离线累计升级链，以及可直接下载的 macOS 自托管版。
 
 > 当前公开的是源代码，不是正式 Windows 安装包。Windows 10/11 64 位 x86-64（AMD64）
 > 安装包与升级包尚未完成普通用户实机验收和 Authenticode 签名；Windows ARM64 与 32 位
@@ -12,6 +12,8 @@
 > 正式发布。macOS 自托管版自 V2.2.1 起以 [GitHub Release](https://github.com/frankfang2009/meeting-room-reservation-system/releases)
 > 为正式分发渠道（未签名，首次运行需右键打开）。当前 latest 正式二进制为
 > [V2.5.1](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.1)。
+
+V2.5.2 改进了多用户预约和交接同步，修复翻页与筛选冲突、Mac 服务持续运行时漏备份和登录过期时草稿提示不准的问题。详见[更新记录](v2/CHANGELOG.md)。
 
 ## 主要能力
 
@@ -36,7 +38,7 @@
 2. 双击挂载 DMG，把 `会议室预约系统V2-macOS` 文件夹拖到「应用程序」或任意可写位置（不要在 DMG 里直接运行），然后推出 DMG。
 3. 首次双击 `启动.command` 时 macOS 会拦截：右键 →「打开」→ 再点「打开」放行（只需一次）。
 4. 浏览器自动打开 `http://127.0.0.1:8080`，按向导创建首名管理员、笔录室和工作时间即可使用。
-5. 全部数据保存在文件夹内的 `data/`、`backups/`、`logs/`；服务运行时每天 02:00 自动备份，Mac 睡过该时刻会在唤醒后检查补做；删除文件夹即彻底卸载。有新版本时，管理员会在「系统状态」页看到提示（仅提示，不自动安装）。
+5. 全部数据保存在文件夹内的 `data/`、`backups/`、`logs/`；从 V2.5.2 起，服务持续运行时每天 02:00 检查备份，Mac 睡过该时刻会在唤醒后检查补做；删除文件夹即彻底卸载。有新版本时，管理员会在「系统状态」页看到提示（仅提示，不自动安装）。
 
 已有安装请先看[随包使用说明的第四节](v2/installer/payload_templates_macos/使用说明.txt)。将新版放进单独的可写目录，备份并停止旧版后再复制数据，保留旧目录供核对和回退。支持 macOS 13 及以上、arm64。
 

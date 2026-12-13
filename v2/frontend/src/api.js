@@ -121,21 +121,26 @@ function query(path, values = {}) {
   return `${path}${suffix}`;
 }
 
+function readOptions({ backgroundUser, signal } = {}) {
+  return { signal, headers: backgroundUser ? { "X-Background-User": backgroundUser } : {} };
+}
+
 export const api = {
   completeSetup: (input) => request("/setup/complete", { method: "POST", body: input }),
   getServiceHealth: () => request("/healthz", { rootPath: true }),
   getSession: () => request("/session"),
   login: (username, password) => request("/session", { method: "POST", body: { username, password } }),
   logout: () => request("/session", { method: "DELETE" }),
-  getBootstrap: () => request("/bootstrap"),
+  getBootstrap: (options) => request("/bootstrap", readOptions(options)),
+  getSync: (options) => request("/sync", readOptions(options)),
 
-  getReservations: (dateFrom, dateTo = dateFrom, { pageSize, cursor, signal } = {}) => request(query("/reservations", {
+  getReservations: (dateFrom, dateTo = dateFrom, { pageSize, cursor, ...options } = {}) => request(query("/reservations", {
     dateFrom,
     dateTo,
     pageSize,
     cursor,
-  }), { signal }),
-  getUpcoming: () => request("/reservations/upcoming"),
+  }), readOptions(options)),
+  getUpcoming: (options) => request("/reservations/upcoming", readOptions(options)),
   getReservation: (id) => request(`/reservations/${encodeURIComponent(id)}`),
   createReservation: (input) => request("/reservations", { method: "POST", body: input }),
   updateReservation: (id, input) => request(`/reservations/${encodeURIComponent(id)}`, { method: "PATCH", body: input }),
@@ -144,7 +149,7 @@ export const api = {
     body: { expectedRevision },
   }),
   getReservationEvents: (id) => request(`/reservations/${encodeURIComponent(id)}/events`),
-  getHistory: (filters) => request(query("/reservations/history", filters)),
+  getHistory: (filters, options) => request(query("/reservations/history", filters), readOptions(options)),
   getActivity: () => request("/activity"),
   getReportOverview: (filters) => request(query("/reports/overview", filters)),
   downloadReportCsv: (filters) => request(query("/reports/reservations.csv", filters), { responseType: "blob" }),
@@ -165,7 +170,7 @@ export const api = {
   updatePreferences: (input) => request("/preferences", { method: "PUT", body: input }),
   updateGlobalTags: (tags) => request("/tags/global", { method: "PUT", body: { tags } }),
 
-  getDueReminders: () => request("/reminders/due"),
+  getDueReminders: (options) => request("/reminders/due", readOptions(options)),
   acknowledgeNotice: (eventId) => request("/reminders/ack", {
     method: "POST",
     body: { eventId },
@@ -186,7 +191,7 @@ export const api = {
   withdrawHandover: (requestId) => request(`/handover-requests/${encodeURIComponent(requestId)}`, {
     method: "DELETE",
   }),
-  getHandoverRequests: () => request("/handover-requests"),
+  getHandoverRequests: (options) => request("/handover-requests", readOptions(options)),
   getUserDirectory: (reservationId) => request(query("/users/directory", { reservationId })),
 
   getSystem: () => request("/admin/system"),

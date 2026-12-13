@@ -1,9 +1,8 @@
-# V2.5.1 安全部署边界
+# V2.5.2 安全部署边界
 
-本文记录 V2.5.1 在没有 TLS 时允许部署的最小安全条件。Windows 安装包与升级包还
-没有 Authenticode 签名，只能作为内部候选；macOS arm64 自托管版是 GitHub Release
-正式分发物，但同样未签名。以下 Windows 条目只约束 Windows 候选，不应被误读为
-macOS 正式 Release 也处于“候选”状态。
+本文记录 V2.5.2 在没有 TLS 时允许部署的最小安全条件。Windows 安装包与升级包还
+没有 Authenticode 签名，只能作为内部候选。macOS arm64 自托管版以项目 GitHub Release
+为正式分发渠道，未签名的正式包须核对发布摘要。源码版本号不能作为完成发布的证明。
 
 ## 网络
 

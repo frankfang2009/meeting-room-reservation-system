@@ -1,4 +1,4 @@
-# 会议室预约系统 V2.5.1
+# 会议室预约系统 V2.5.2
 
 V2 是一个全新安装基准，不读取或迁移 V1 数据库。它由同源部署的 React 前端、
 Flask JSON API 和 SQLite 数据库组成。Windows 版支持 Windows 10/11 64 位 x86-64
