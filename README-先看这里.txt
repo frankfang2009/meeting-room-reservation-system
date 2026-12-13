@@ -7,11 +7,13 @@
 当前产品代码位于 v2/，源码版本为 V2.5.2。V2 是全新安装产品，不导入、不读取、
 不删除或覆盖 V1 的账号、笔录室、预约、配置和数据库。
 
-macOS 13 及以上、Apple Silicon（arm64）使用 GitHub Release 中的 macOS
-自托管包；这是正式分发渠道，当前 latest 正式二进制为 V2.5.1。Windows 10/11 64 位 x86-64（AMD64）安装包和累计
-升级包仍是内部候选；Windows ARM64 与 32 位不在当前支持矩阵，
-在普通用户实机验收与 Authenticode 签名完成前不得正式外发，且
-formal_external_release_allowed=false。
+macOS V2.5.2 正式版适用于 macOS 13 及以上的 Apple Silicon（arm64）设备。
+请从以下发布页下载 DMG 或 ZIP，并核对 SHA-256。该版本未签名、未公证。
+https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2
+
+Windows 10/11 64 位 x86-64（AMD64）安装包和累计升级包仍是内部候选。
+Windows ARM64 与 32 位不在当前支持矩阵。普通用户实机验收与 Authenticode
+签名完成前不得正式外发，formal_external_release_allowed=false。
 
 
 二、用户电脑兼容性

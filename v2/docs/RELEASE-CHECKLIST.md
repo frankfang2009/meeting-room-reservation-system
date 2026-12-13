@@ -6,7 +6,7 @@ Windows 实机或人工验收。自动化通过不等于客户环境通过。只
 自 V2.2.1 起 `formal_external_release_allowed` 按交付物分类适用：Windows 安装包与
 累计升级包继续适用上述全部门禁；macOS 自托管版适用独立 macOS 门禁（基础验收见
 “V2.2.1 macOS 自托管版证据”；V2.5.0 发布证据保留为历史），其正式
-分发渠道是 GitHub Release。V2.5.1 的标签候选与正式发布证据见 E106、E107。
+分发渠道是 GitHub Release。V2.5.2 的标签候选与正式发布证据见 E110–E112。
 
 仓库公开仅表示 Apache-2.0 源代码可访问，不代表任何 GitHub Actions 产物或未签名
 候选包可正式外发。公开仓库不得托管已撤销的 V1 可执行附件；Windows 候选不得自动
@@ -22,20 +22,54 @@ GitHub Release；V1 `windows-upgrade.yml` 只在 V1 路径变化或手动触发�
 
 ## V2.5.2 稳定性维护
 
-V2.5.1 的 E106–E109 只记录当时的正式包及回退演练。V2.5.2 的验收应绑定本轮提交、构建和摘要。
+V2.5.1 的 E106–E109 只记录当时的正式包及回退演练。V2.5.2 的提交、构建和正式下载摘要见 E110–E112。
 Windows 仍限受控内部验证，`formal_external_release_allowed=false`。
 
-- [ ] 运行 `v2/scripts/check.sh`，确认产品、前端、安装器版本一致，数据库仍为 schema v4。
+- [x] 在 Linux 托管机按正式标签运行 `v2/scripts/check.sh`，版本一致，数据库仍为 schema v4。（E112）
 - [x] 使用两个合成账号核对新建、修改、取消及交接。默认进入日历时直接打开「工作交接」，
   确认请求、侧栏数量与服务端一致。另一端处理后，发起人侧列表同步更新。
 - [x] 验证后台同步保留滚动位置、编辑草稿与原修订号，且不延长 30 分钟空闲会话。
 - [x] 在跨月追加或同月翻页过程中改变筛选条件，确认过期响应不污染列表，仍可继续翻页。
 - [x] 核对登录过期时有草稿、无草稿、浏览器写入失败三种提示，同账号恢复及换账号隔离。
 - [x] 验证 Mac 持续运行跨 02:00、暂停后恢复、关服重启补备份及备份恢复。
-- [ ] 重新运行 CI 和候选构建，记录标签对应的提交、工作流、候选摘要和包内容检查结果。
+- [x] 运行 CI 和候选构建，核对标签、提交、候选摘要与包内容。（E110、E111）
 - [x] 从正式 V2.5.1 Mac 安装演练升级，确认账号、预约、工作时间和备份保留。演练首次启动失败后回退。
-- [ ] macOS arm64 候选完成双构建和九步验收，核对正式分发的 ZIP、DMG、校验文件与
-  `latest-macos.json`，只在 GitHub Release 实际发布后更新各入口中的正式下载版本。
+- [x] macOS arm64 候选完成双构建和九步验收，发布后核对四项资产并更新下载入口。（E111、E112）
+
+### V2.5.2 标签候选与正式发布（2026-12-13）
+
+轻量标签 [`v2.5.2`](https://github.com/frankfang2009/meeting-room-reservation-system/tree/v2.5.2) 指向 [`ea886ba3ae7a7c1c280c902c3d9381fcd37979aa`](https://github.com/frankfang2009/meeting-room-reservation-system/commit/ea886ba3ae7a7c1c280c902c3d9381fcd37979aa)。
+[GitHub Release](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2) 于 2026-12-13 13:04:59 UTC 发布，仅分发 macOS 13 及以上 Apple Silicon 自托管版，未签名、未公证。
+
+| 编号 | 验收记录 | 结果与范围 |
+| --- | --- | --- |
+| E110 | [主分支 CI](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49065562560)、[CodeQL](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49065562605)、[Windows 安装和升级](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49065562553) | 8 个任务均通过。Windows 托管机完成全新安装、V2.1.0 累计升级及注入健康检查失败后的回退，旧版服务恢复，事务清除，随后升级成功。此结果不代表 #65 的全部历史故障已查明。 |
+| E111 | [主分支候选 #21](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49066722380)、[标签候选 #22](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49069784122) | 两次构建均为上述提交。#22 的 [Linux](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49069784122/job/150940411236)、[Windows](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49069784122/job/150940766249)、[macOS](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49069784122/job/150940410985) 均通过。三套 ZIP 各自独立构建两次，字节一致。Windows 两个零参数入口通过检查。Apple Silicon 托管机从 DMG 完成九步自动验收，团队实体机访达首启与系统授权抽验仍待完成。 |
+| E112 | [发布及 Latest 下载验证](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49113082136)、[固定版本下载与标签源码复核](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/49113256551) | GitHub Latest 返回正式版 `v2.5.2`（ID `480417505`），非草稿、非预发布。四项资产的固定版本和 Latest 链接均返回 HTTP 200，下载文件与 GitHub 摘要一致。ZIP 校验文件可直接使用。[公开更新清单](https://github.com/frankfang2009/meeting-room-reservation-system/releases/latest/download/latest-macos.json) 与包内清单一致，返回 `meeting-room-reservation-system-v2`、`macos-selfhost`、`2.5.2`、`v2.5.2`。 |
+
+**公开资产（E112）**
+
+| 文件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| [meeting-room-v2-2.5.2-macOS-arm64.dmg](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.dmg) | 50078415 | `aa5b97764e9fa4903dfda8af9e5aea40f9382e13926418a638fbaacd4cb50b81` |
+| [meeting-room-v2-2.5.2-macOS-arm64.zip](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.zip) | 39572552 | `da137ad069ab42dbb0c774b41cbe41d4d6a6c3322dc17531e5ebf56a8e50a660` |
+| [meeting-room-v2-2.5.2-macOS-arm64.zip.sha256.txt](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.zip.sha256.txt) | 104 | `a9446893ba77f635cb31490a666260804b48d21a068980868a1c07e0c86b5b59` |
+| [latest-macos.json](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/latest-macos.json) | 126 | `c5e8d9599800ae29bd8da935fa31a651217f5c8448a73501f331c19330484576` |
+
+**候选核对（E111）**
+
+- #22 的 Actions 外层归档 SHA-256 分别为 macOS `b4c9ad1b95925aa5c905d390b2da764b0b94261eda02b2f92ecc4c243af69994`
+  和 Windows `e36cf564b2aef51b320ddca3842b0a83f2a6be65d9fcdacf376c44015ac1f4a9`。核对版本、摘要侧车、文件清单、运行时来源、SBOM 和第三方声明。
+  反向读取 macOS ZIP 1,142 项、Windows 安装包 292 项、累计升级包 293 项，并校验 Windows 内层载荷。
+- #21 与 #22 的 ZIP、更新清单和原始侧车逐字节一致。#21 的 DMG 摘要为
+  `5c09cbae0b8da158ae88de882ad6046b7818283427523be362cf222ece188db2`，仅供追溯。
+  正式 DMG 取自 #22，见 E112。公开 ZIP 校验文件使用与下载文件一致的英文文件名。
+- Windows 内测安装包 SHA-256 为 `c8112a3893d17a6d0ac1501e4b405b42727b0730993773fd9847434583e96eb7`，
+  累计升级包为 `50ad54de0ec43eb567b5347d0c813114fdf4482fdf11370895d128e05457b6c8`，升级来源仅支持 V2.1.0。
+  两包都未上传 Release，`formal_external_release_allowed=false`。
+
+本地复跑时有 11 项后端测试因无法绑定端口而未能执行。E112 在 Linux 托管机上对标签原始源码
+运行完整的 `v2/scripts/check.sh`，后端 172 项均通过。
 
 ### 本机隔离验证（2026-12-13，发布前）
 
@@ -276,7 +310,7 @@ T2 层 Windows 实机证据（UAC/SmartScreen/真实重启/局域网第二设备
 
 - [x] 历史 `v2.5.0` 标签已在 GitHub Actions 完成 Linux 双构建、Windows hosted candidate gate 与 macOS 候选验收并归档 artifact。（E104）
 - [x] 历史 V2.5.1 合并前 CI 已覆盖 Linux/macOS/Windows、Windows 全新安装以及 V2.1.0→V2.5.1 累计升级与健康失败回滚；其中 PR #51 的 [run 33369760223](https://github.com/frankfang2009/meeting-room-reservation-system/actions/runs/33369760223) 验证了回滚前任务定义为 `Disabled` 且活动实例归零的 fail-closed 修复；正式标签候选 SHA 与制品摘要已登记为 E106。
-- [ ] V2.5.2 完成 Windows 全新安装、V2.1.0 累计升级和故障回滚自动化，核对
+- [x] V2.5.2 完成 Windows 全新安装、V2.1.0 累计升级和故障回滚自动化（E110），核对
   [#65](https://github.com/frankfang2009/meeting-room-reservation-system/issues/65) 所跟踪的间歇性回滚失败。
 - [ ] 使用 V2.5.2 候选及本次 SHA 在无客户数据的专用测试机执行验收。
   [V2.5.1 内部复测清单](V2.5.1-WINDOWS-INTERNAL-RETEST-CHECKLIST.md) 只用于追溯原候选。
@@ -302,10 +336,13 @@ T2 层 Windows 实机证据（UAC/SmartScreen/真实重启/局域网第二设备
 
 ## 发布物
 
-下列 E104–E107 仅为历史发布证据。V2.5.2 正式候选另行核验。
+V2.5.2 以 E110–E112 为准。下列 E104–E107 为历史发布证据。
 
-- [ ] 对 V2.5.2 两套 Windows 包与 macOS 便携包执行独立双构建，核验摘要、清单、SBOM、
-  第三方声明、运行时来源及反向加载，确认无业务数据、密钥、日志、备份或测试文件。
+- [x] 对 V2.5.2 两套 Windows 包与 macOS 便携包执行独立双构建，核验摘要、清单、SBOM、
+  第三方声明、运行时来源及反向加载。（E111）
+- [x] macOS V2.5.2 已设为 Latest，四项资产下载及摘要复核通过。（E112）
+- [ ] 候选包不得包含业务数据、密钥、日志、备份或测试文件。逐项检查发现 Windows 冻结运行时
+  随第三方依赖带有 `colorama/tests/`，因此不将 Windows 无测试文件这一项标为已通过。
 
 - [x] 为 V2.5.1 标签源码生成全新安装与累计升级两套 ZIP、SHA、manifest、SBOM、第三方许可证和 runtime provenance，并完成反向加载。（E106）
 - [x] 正式标签 workflow 对两套 Windows 候选与 macOS 便携包完成独立双构建及字节一致性门禁。（E106）

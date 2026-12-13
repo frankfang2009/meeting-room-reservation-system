@@ -6,12 +6,13 @@
 
 一个面向可信局域网、可自托管的会议室/笔录室预约系统。V2.5.2 源码使用 React、Flask 与 SQLite，提供共享日历、预约管理、数据中心与办件明细 CSV、公开大屏、用户与房间管理、备份恢复、离线帮助中心、Windows 全新安装与离线累计升级链，以及可直接下载的 macOS 自托管版。
 
-> 当前公开的是源代码，不是正式 Windows 安装包。Windows 10/11 64 位 x86-64（AMD64）
-> 安装包与升级包尚未完成普通用户实机验收和 Authenticode 签名；Windows ARM64 与 32 位
-> 不在当前支持矩阵。自动构建产物只能作为内部候选，不能视为
-> 正式发布。macOS 自托管版自 V2.2.1 起以 [GitHub Release](https://github.com/frankfang2009/meeting-room-reservation-system/releases)
-> 为正式分发渠道（未签名，首次运行需右键打开）。当前 latest 正式二进制为
-> [V2.5.1](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.1)。
+**[下载 V2.5.2 macOS 版（DMG）](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.dmg)** · [发布说明、ZIP 和 SHA-256](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2)
+
+适用于 macOS 13 及以上的 Apple Silicon Mac。应用尚未签名或公证，请先核对摘要，再按下方说明启动。
+
+> Windows 版当前公开的是源代码，不是正式 Windows 安装包。安装包与累计升级包仅供内部测试，
+> 尚未完成普通用户实机验收和 Authenticode 签名。仅支持 Windows 10/11 64 位 x86-64（AMD64），
+> 不支持 Windows ARM64 和 32 位系统。
 
 V2.5.2 改进了多用户预约和交接同步，修复翻页与筛选冲突、Mac 服务持续运行时漏备份和登录过期时草稿提示不准的问题。详见[更新记录](v2/CHANGELOG.md)。
 
@@ -34,7 +35,7 @@ V2.5.2 改进了多用户预约和交接同步，修复翻页与筛选冲突、M
 
 使用 Apple Silicon（M 系列）Mac 的用户无需安装 Python 或 Node：
 
-1. 从 [Releases](https://github.com/frankfang2009/meeting-room-reservation-system/releases) 下载 `meeting-room-v2-<版本>-macOS-arm64.dmg`，并核对发布说明中的 SHA-256。
+1. 下载 [V2.5.2 DMG](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.dmg)，核对[发布说明](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2)中的 SHA-256。
 2. 双击挂载 DMG，把 `会议室预约系统V2-macOS` 文件夹拖到「应用程序」或任意可写位置（不要在 DMG 里直接运行），然后推出 DMG。
 3. 首次双击 `启动.command` 时 macOS 会拦截：右键 →「打开」→ 再点「打开」放行（只需一次）。
 4. 浏览器自动打开 `http://127.0.0.1:8080`，按向导创建首名管理员、笔录室和工作时间即可使用。
