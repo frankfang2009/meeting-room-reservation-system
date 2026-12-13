@@ -5,6 +5,8 @@ import importlib.util
 import inspect
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -608,6 +610,49 @@ class InstallerCoreTests(unittest.TestCase):
         self.assertIn("$failures +=", cleanup_source)
         self.assertIn("MRV2_T1U=STANDARD_USER_ACL:", acceptance)
         self.assertIn("MRV2_T1U=DIAGNOSTICS_REDACTED", acceptance)
+
+    def test_rollback_diagnostics_only_emit_allowed_labels(self) -> None:
+        source = (
+            Path(__file__).resolve().parents[3]
+            / ".github/scripts/v2-windows-upgrade-acceptance.ps1"
+        ).read_text(encoding="utf-8")
+        start = source.index("function Write-RollbackEvidence")
+        helper = source[start:source.index("function Get-HealthJson", start)]
+        self.assertIn('if ($failedUpgrade.Code -eq 6)', source)
+        self.assertIn('Assert-True ($failedUpgrade.Code -eq 1)', source)
+        self.assertIn("Write-RollbackEvidence -CandidateOutput $failedUpgrade.Output", source)
+        self.assertEqual(
+            [line.strip() for line in helper.splitlines() if "Write-Host" in line],
+            ['Write-Host "MRV2_T1U=ROLLBACK_EVIDENCE:$stage/$category/$area"'],
+        )
+        shell = shutil.which("pwsh")
+        if not shell:
+            if os.name == "nt":
+                self.fail("Windows acceptance tests require pwsh")
+            return
+        with tempfile.TemporaryDirectory() as folder:
+            test = Path(folder) / "diagnostics.ps1"
+            test.write_text(helper + r"""
+$ErrorActionPreference = 'Stop'
+$Script:ProgramDir = $PSScriptRoot
+$path = Join-Path $PSScriptRoot 'update-transaction.json'
+Set-Content $path '{"stage":"security_verified"}'
+Write-RollbackEvidence -CandidateOutput '[WinError 5] C:\private\runtime\secret.dll'
+Set-Content $path '{"stage":"security_verified-SECRET"}'
+Write-RollbackEvidence -CandidateOutput 'private name [WinError 500]'
+Set-Content $path 'malformed'
+Write-RollbackEvidence -CandidateOutput '[WinError 32] C:\secret\data\private.db'
+""", encoding="utf-8")
+            result = subprocess.run(
+                [shell, "-NoProfile", "-NonInteractive", "-File", str(test)],
+                capture_output=True, text=True, check=True, timeout=30,
+            )
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.stdout.splitlines(), [
+            "MRV2_T1U=ROLLBACK_EVIDENCE:security_verified/access-denied/runtime",
+            "MRV2_T1U=ROLLBACK_EVIDENCE:unknown/unknown/unknown",
+            "MRV2_T1U=ROLLBACK_EVIDENCE:unknown/sharing-violation/data",
+        ])
 
     def test_windows_tasks_use_one_daily_backup_bound_to_install_id(self) -> None:
         configure = inspect.getsource(WindowsSystemController.configure_disabled)

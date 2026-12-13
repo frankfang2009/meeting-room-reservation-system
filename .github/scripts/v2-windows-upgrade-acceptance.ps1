@@ -87,6 +87,40 @@ function Invoke-CandidateBat {
     return @{ Code = $process.ExitCode; Output = $stdout + $stderr }
 }
 
+# Read only the last persisted stage. Never echo a path, user value or exception.
+function Write-RollbackEvidence([string]$CandidateOutput) {
+    $stage = 'unknown'
+    $category = 'unknown'
+    $area = 'unknown'
+    try {
+        $path = Join-Path $Script:ProgramDir 'update-transaction.json'
+        $transaction = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop |
+            ConvertFrom-Json -ErrorAction Stop
+        foreach ($label in @('preflight', 'service_stopped_pre_snapshot', 'prepared',
+                'staging_verified', 'program_replaced', 'security_verified',
+                'healthcheck_passed_and_stopped', 'version_committed', 'run_state_restored')) {
+            if ($label -ceq [string]$transaction.stage) { $stage = $label; break }
+        }
+    }
+    catch { $stage = 'unknown' }
+
+    if ($CandidateOutput -match '\[WinError 5\]') { $category = 'access-denied' }
+    elseif ($CandidateOutput -match '\[WinError 32\]') { $category = 'sharing-violation' }
+    elseif ($CandidateOutput -match '\[WinError 145\]') { $category = 'not-empty' }
+    elseif ($CandidateOutput -match '\[WinError (2|3)\]') { $category = 'missing' }
+    elseif ($CandidateOutput -match '任务停止状态无法验证') { $category = 'stop-unverified' }
+    elseif ($CandidateOutput -match 'Windows 服务管理失败') { $category = 'service-management' }
+    elseif ($CandidateOutput -match '哈希不一致') { $category = 'hash-mismatch' }
+
+    foreach ($label in @('data-before-restore', 'data-restore-candidate', 'runtime', 'app', 'data', 'backups', 'logs')) {
+        if ($CandidateOutput -match ('[\\/]' + $label + '(?:[\\/]|[\x27"]|$)')) {
+            $area = $label
+            break
+        }
+    }
+    Write-Host "MRV2_T1U=ROLLBACK_EVIDENCE:$stage/$category/$area"
+}
+
 function Get-HealthJson {
     try {
         $response = Invoke-WebRequest -Uri "$Script:Base/healthz" -TimeoutSec 5 -SkipHttpErrorCheck
@@ -589,6 +623,9 @@ try {
         Write-Host "MRV2_T1U=ROLLBACK_VERSION_IS_BASELINE:$versionIsBaseline"
         Write-Host "MRV2_T1U=ROLLBACK_TRANSACTION_PRESENT:$transactionPresent"
         Write-Host "MRV2_T1U=ROLLBACK_HEALTH_RESTORED:$healthRestored"
+        if ($failedUpgrade.Code -eq 6) {
+            Write-RollbackEvidence -CandidateOutput $failedUpgrade.Output
+        }
         Assert-True ($failedUpgrade.Code -eq 1) "health-failure update returned $($failedUpgrade.Code) instead of 1"
         $rollbackCheckpoint = "updater-result-marker"
         Assert-True ($failedUpgrade.Output -match [regex]::Escape("MRV2_UPDATER_RESULT=1")) "health-failure update missed updater result marker"
