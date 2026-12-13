@@ -964,6 +964,97 @@ try {
             list((self.install_root / "_程序文件").glob(".update-staging-*"))
         )
 
+    def test_rollback_retries_only_the_partially_removed_program_tree(self) -> None:
+        program = self.install_root.resolve() / "_程序文件"
+        app = program / "app"
+        original = records_for_tree(app)
+        controller = PassiveUpdateSystemController()
+        remove = shutil.rmtree
+        attempts = []
+
+        def busy_once(path, *args, **kwargs):
+            if path == app:
+                self.assertFalse(controller.running)
+                attempts.append(path)
+                if len(attempts) == 1:
+                    (app / "service.py").unlink()
+                    error = PermissionError("file busy")
+                    error.winerror = 32
+                    raise error
+            return remove(path, *args, **kwargs)
+
+        probe = mock.Mock(side_effect=RuntimeError("probe failed"))
+        transaction = V2UpdateTransaction(
+            self._update_bundle(), self.install_root, controller,
+            online_backup=None, health_probe=probe,
+        )
+        with mock.patch.object(shutil, "rmtree", busy_once), mock.patch.object(
+            update_core.time, "sleep"
+        ) as wait:
+            with self.assertRaisesRegex(RuntimeError, "probe failed"):
+                transaction.run()
+        self.assertEqual(attempts, [app, app])
+        wait.assert_called_once()
+        probe.assert_called_once()
+        self.assertTrue(controller.running)
+        self.assertEqual(records_for_tree(app), original)
+        self.assertFalse((program / "update-transaction.json").exists())
+        self.assertEqual(load_v2_identity(self.install_root).version, "2.1.0")
+
+    def test_rollback_persistent_sharing_violation_keeps_recovery_material(self) -> None:
+        program = self.install_root.resolve() / "_程序文件"
+        controller = PassiveUpdateSystemController()
+        bundle = self._update_bundle()
+        remove = shutil.rmtree
+        error = PermissionError("still busy")
+        error.winerror = 32
+
+        def busy(path, *args, **kwargs):
+            if path == program / "runtime":
+                raise error
+            return remove(path, *args, **kwargs)
+
+        transaction = V2UpdateTransaction(
+            bundle, self.install_root, controller, online_backup=None,
+            health_probe=mock.Mock(side_effect=RuntimeError("probe failed")),
+        )
+        with mock.patch.object(shutil, "rmtree", busy), mock.patch.object(
+            update_core.time, "sleep"
+        ) as wait:
+            with self.assertRaisesRegex(UpdateRollbackError, "still busy"):
+                transaction.run()
+        self.assertGreater(wait.call_count, 0)
+        self.assertLessEqual(sum(c.args[0] for c in wait.call_args_list), 5)
+        self.assertFalse(controller.running)
+        state_path = program / "update-transaction.json"
+        saved = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertTrue((Path(saved["rollback_root"]) / "program/manifest.json").is_file())
+        V2UpdateTransaction(
+            bundle, self.install_root, controller, online_backup=None, health_probe=None,
+        ).run()
+        self.assertTrue(controller.running)
+        self.assertFalse(state_path.exists())
+
+    def test_rollback_does_not_retry_access_denied(self) -> None:
+        error = PermissionError("policy denied")
+        error.winerror = 5
+        with mock.patch.object(shutil, "rmtree", side_effect=error), mock.patch.object(
+            update_core.time, "sleep"
+        ) as wait:
+            with self.assertRaisesRegex(PermissionError, "policy denied"):
+                update_core._remove_rollback_program_tree(self.install_root / "_程序文件/app")
+        wait.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows file handle semantics")
+    def test_rollback_releases_real_windows_file_handle_between_attempts(self) -> None:
+        app = self.install_root / "_程序文件/app"
+        with (app / "service.py").open("rb") as locked, mock.patch.object(
+            update_core.time, "sleep", side_effect=lambda seconds: locked.close()
+        ) as wait:
+            update_core._remove_rollback_program_tree(app)
+        wait.assert_called_once()
+        self.assertFalse(app.exists())
+
     def test_health_success_uses_fail_closed_stop_before_commit(self) -> None:
         events: list[str] = []
 
