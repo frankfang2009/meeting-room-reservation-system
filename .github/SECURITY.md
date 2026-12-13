@@ -5,7 +5,8 @@
 | 版本 | 状态 |
 | --- | --- |
 | V2.5.2 源码 | 接受安全报告 |
-| V2.5.1 macOS arm64 GitHub Release | 当前正式公开发布；未签名，须核对 Release SHA-256 |
+| [V2.5.2 macOS arm64 GitHub Release](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2) | 当前正式公开发布，未签名、未公证，须核对 Release SHA-256 |
+| V2.5.1 macOS arm64 GitHub Release（历史正式版） | 未签名，须核对对应版本的 SHA-256 |
 | V2.5.0 macOS arm64 GitHub Release（历史正式版） | 正式公开发布；未签名，须核对 Release SHA-256 |
 | V2.5.2 Windows 安装/升级候选 | 非正式发布，仅用于内部验证 |
 | V1.x | 历史兼容维护，不接受新功能 |

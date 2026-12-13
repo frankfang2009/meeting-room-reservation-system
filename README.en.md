@@ -6,7 +6,11 @@
 
 A self-hosted meeting and interview room reservation system for trusted local networks. The V2.5.2 source tree uses React, Flask, and SQLite and includes a shared calendar, reservation workflows and handovers, a Data Center with scoped CSV exports, a privacy-minimized public display, administration, backup and recovery, a complete offline help center, Windows fresh-install/offline-update tooling, and a downloadable macOS self-host edition.
 
-> This repository publishes source code, not a production Windows installer. V2.5.2 Windows installers and update packages target 64-bit Windows 10/11 on x86-64 (AMD64); Windows ARM64 and 32-bit systems are outside the current support matrix. They have not completed ordinary-user physical acceptance or Authenticode signing, so automated Windows artifacts are internal candidates only. The macOS arm64 self-host edition is formally distributed through [GitHub Releases](https://github.com/frankfang2009/meeting-room-reservation-system/releases) (unsigned; first launch requires macOS' per-app approval flow). The current latest formal binary is [V2.5.1](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.1).
+**[Download V2.5.2 for macOS (DMG)](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.dmg)** · [Release notes, ZIP and SHA-256 checksums](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2)
+
+Requires an Apple Silicon Mac running macOS 13 or later. The app is unsigned and has not been notarized. Verify the checksum before launch.
+
+> Windows installers and cumulative updates are for internal testing only. Standard-user testing on physical devices and Authenticode signing are still pending. The supported target is 64-bit Windows 10/11 on x86-64 (AMD64). Windows ARM64 and 32-bit systems are unsupported.
 
 V2.5.2 improves shared calendar and handover updates, fixes history pagination during filter changes, and corrects daily backups on running Macs and draft feedback when a session expires. See the [changelog](v2/CHANGELOG.md).
 
@@ -32,7 +36,7 @@ Read the [deployment security guide](v2/docs/SECURITY-DEPLOYMENT.md) and [securi
 
 Apple Silicon users on macOS 13 or later do not need to install Python or Node.js:
 
-1. Download `meeting-room-v2-<version>-macOS-arm64.dmg` from [Releases](https://github.com/frankfang2009/meeting-room-reservation-system/releases) and verify its SHA-256 against the release notes.
+1. Download the [V2.5.2 DMG](https://github.com/frankfang2009/meeting-room-reservation-system/releases/download/v2.5.2/meeting-room-v2-2.5.2-macOS-arm64.dmg) and verify its SHA-256 against the [release notes](https://github.com/frankfang2009/meeting-room-reservation-system/releases/tag/v2.5.2).
 2. Mount the DMG, copy `会议室预约系统V2-macOS` to Applications or another writable location, then eject the DMG. Do not run from the mounted image.
 3. On first launch, right-click `启动.command`, choose Open, and approve this app once. Do not disable Gatekeeper.
 4. Complete first-run setup at `http://127.0.0.1:8080`. Application data stays under the portable folder's `data/`, `backups/`, and `logs/` directories.
