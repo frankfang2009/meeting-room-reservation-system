@@ -1004,6 +1004,26 @@ def default_update_health_probe(identity: V2InstallIdentity, timeout: float = 45
     raise UpdatePolicyError(f"更新后服务未通过回环健康检查：{last_error}")
 
 
+def _remove_rollback_program_tree(path: Path) -> None:
+    """仅在回滚 app/runtime 时等待 Windows 释放临时占用的文件。"""
+    deadline = time.monotonic() + 5.0
+    retries = 0
+    while True:
+        if is_reparse_or_link(path) or not path.is_dir():
+            raise UpdateRollbackError("V2 回滚程序目录缺失或非法")
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError as error:
+            # A stopped task can still leave a handle closing. Retry only the
+            # remaining tree, never the health probe, transaction or data swap.
+            remaining = deadline - time.monotonic()
+            if getattr(error, "winerror", None) != 32 or remaining <= 0 or retries >= 20:
+                raise
+            retries += 1
+            time.sleep(min(0.25, remaining))
+
+
 @dataclass(frozen=True)
 class UpdateResult:
     install_root: Path
@@ -1129,7 +1149,7 @@ class V2UpdateTransaction:
         for name in ("app", "runtime"):
             current = identity.root / "_程序文件" / name
             if current.exists():
-                shutil.rmtree(current)
+                _remove_rollback_program_tree(current)
             shutil.copytree(program_snapshot / name, current)
             if tree_digest(records_for_tree(current)) != manifest[f"{name}_tree_sha256"]:
                 raise UpdateRollbackError(f"V2 旧 {name} 恢复后哈希不一致")
