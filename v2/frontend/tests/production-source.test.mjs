@@ -379,7 +379,7 @@ test("handover focus and duplicate-name labels favor safe neutral actions", () =
 test("reminder and history races are bounded before applying asynchronous results", () => {
   assert.match(app, /const dueRemindersRequestRef = useRef\(0\)/);
   assert.match(app, /const requestNumber = dueRemindersRequestRef\.current \+ 1;[\s\S]{0,120}dueRemindersRequestRef\.current = requestNumber/);
-  assert.match(app, /api\.getDueReminders\(\)[\s\S]{0,500}if \(dueRemindersRequestRef\.current !== requestNumber\) return false;[\s\S]{0,500}setDueReminders/);
+  assert.match(app, /api\.getDueReminders\(\{ backgroundUser: currentUser\.id, signal \}\)[\s\S]{0,500}if \(dueRemindersRequestRef\.current !== requestNumber\) return false;[\s\S]{0,500}setDueReminders/);
   assert.match(app, /const previousMonth = monthKey\(new Date\(year, month - 2, 1\)\);[\s\S]{0,220}if \(previousMonth < earliestMonth\) return/);
   assert.match(app, /previousHistoryMonth\.id >= historyMonths\.at\(-1\)\.id[\s\S]{0,120}<button className="more-bookings-button history-more"/);
 });
@@ -447,7 +447,10 @@ test("reservation and history views consume opaque cursor pages", () => {
 });
 
 test("history appends older months in place with the same filters and dividers", () => {
-  assert.match(app, /api\.getHistory\(\{ month, ownerId:[\s\S]{0,260}roomId: historyRoom, status: historyStatus, tagId: historyTag, query: historyQuery\.trim\(\), pageSize: 50, cursor \}\)/);
+  assert.match(app, /createHistoryPager\(api\.getHistory, setHistoryState\)/);
+  assert.match(app, /const historyFilters = useMemo\(\(\) => \(\{\s+month: historyMonth,\s+ownerId:[\s\S]{0,160}roomId: historyRoom,\s+status: historyStatus,\s+tagId: historyTag,\s+query: historyQuery\.trim\(\)/);
+  assert.match(app, /historyPager\.load\(historyFilters, options\)/);
+  assert.match(app, /historyPager\.refresh\(\{ backgroundUser, signal \}\)/);
   assert.match(app, /const previousMonth = monthKey\(new Date\(year, month - 2, 1\)\)[\s\S]{0,260}if \(previousMonth < earliestMonth\) return;[\s\S]{0,120}loadHistory\(\{ append: true, month: previousMonth \}\)/);
   assert.match(app, /className="history-month-divider" role="separator">\{section\.label\}/);
   assert.match(app, /historySections\.map\(\(section, sectionIndex\)/);
@@ -510,7 +513,8 @@ test("token revocation waits for the server before refreshing or removing UI", (
 });
 
 test("filter races cannot let stale history or audit responses win", () => {
-  assert.match(app, /historyRequestRef\.current !== requestNumber/);
+  const pager = fs.readFileSync(path.join(root, "src/features/history/pager.js"), "utf8");
+  assert.match(pager, /if \(requestNumber !== generation\) return;/);
   assert.match(app, /auditRequestRef\.current !== requestNumber/);
 });
 

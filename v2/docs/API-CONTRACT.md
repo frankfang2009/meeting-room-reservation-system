@@ -1,6 +1,6 @@
 # V2 API v1 契约
 
-产品版本是 V2.5.1，API schema 的首个稳定版本仍使用 `/api/v1`。字段统一使用
+产品版本是 V2.5.2，API schema 的首个稳定版本仍使用 `/api/v1`。字段统一使用
 camelCase。预约业务日期/时分使用服务器本地时间；带 `Utc` 后缀以及创建、修改、
 事件和审计时间使用 UTC RFC3339。
 
@@ -37,7 +37,7 @@ camelCase。预约业务日期/时分使用服务器本地时间；带 `Utc` 后
 
 ```json
 {
-  "productVersion": "V2.5.1",
+  "productVersion": "V2.5.2",
   "setupComplete": true,
   "authenticated": true,
   "csrfToken": "...",
@@ -68,7 +68,8 @@ DNS rebinding 夺取首次管理员：
 
 ```json
 {
-  "productVersion": "V2.5.1",
+  "productVersion": "V2.5.2",
+  "syncRevision": "...",
   "serverDate": "2026-08-10",
   "serverTime": "14:32:05",
   "currentUser": {},
@@ -93,6 +94,24 @@ DNS rebinding 夺取首次管理员：
 单调经过时间推进这个服务端墙钟，不得用浏览器时区重新解释业务日期。
 
 `users` 只对管理员包含全量用户；普通员工仍可从预约对象的 `owner` 摘要显示共享日历的预约人。
+
+## 预约同步
+
+`GET /api/v1/sync` 要求登录，返回 `revision`（不透明字符串）、`userId`（当前登录用户）、
+`serverDate`（YYYY-MM-DD）与 `serverTime`（HH:MM:SS）。`revision` 与同一用户在
+`bootstrap` 读取业务数据前取得的 `syncRevision` 仅可比较是否相同。数据发生变更后，
+客户端按可见页面重新读取已获授权的数据。该标记不替代单条预约的 `expectedRevision`。
+
+工作台可见时每 15 秒检查一次，切换页面、从后台返回或重连时立即检查。即使标记相同，
+跨半小时时段也会刷新即将结束的预约与到期交接。编辑期间延后替换日历，保留表单原值；
+历史页刷新保留已展开月份和页数。单次读取失败时保留原数据，下一轮重试。
+
+`/sync` 与 `/reminders/due` 始终不续空闲会话。上述请求及后台读取
+`/bootstrap`、`/reservations`、`/reservations/upcoming`、`/reservations/history`、
+`/handover-requests` 时均发送 `X-Background-User`，值为页面已验证的用户 ID。
+带此头的这些 GET 不续空闲会话。服务端仍按登录会话独立鉴权，账号不一致时返回
+`401 SESSION_REQUIRED`，不切换身份，也不清除其他标签页新账号的会话。
+用户主动读取日历等业务请求仍更新活动时间。以上响应不得缓存。
 
 ## 预约
 
@@ -286,7 +305,7 @@ revision 冲突返回 `409 REVISION_CONFLICT`，`error.current` 是最新预约�
 
   日期缺失或非法时按通用 JSON 外形返回 `422 VALIDATION_ERROR`。
 - `GET /api/v1/integration/health` 需要 `health:read`，只返回
-  `{ "ok": true, "productVersion": "V2.5.1" }`。
+  `{ "ok": true, "productVersion": "V2.5.2" }`。
 
 令牌错误语义稳定为：缺少或不是 Bearer 认证时 `401 TOKEN_REQUIRED`；令牌未知或已撤销
 时 `401 TOKEN_INVALID`；当前时间达到 `expiresAt` 时 `401 TOKEN_EXPIRED`；令牌存在但缺少

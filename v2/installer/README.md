@@ -1,6 +1,6 @@
 # V2 安装与累计更新基线
 
-本目录实现 V2.5.1 全新安装、V2.1.0 起源离线累计升级与 macOS 自托管便携包，
+本目录实现 V2.5.2 全新安装、V2.1.0 起源离线累计升级与 macOS 自托管便携包，
 不包含 V1 迁移、导入、目录搜索或自动删除。
 
 Windows 内部候选包与 macOS 正式发布包均固定携带 Python 3.13.14、Flask 3.1.3、Waitress 3.0.2；
@@ -16,7 +16,7 @@ python3 -m v2.installer.assemble_payload \
   --backend-root /absolute/path/to/v2/backend \
   --frontend-dist /absolute/path/to/v2/frontend/dist/client \
   --frontend-lock /absolute/path/to/v2/frontend/package-lock.json \
-  --output /absolute/path/to/payload-v2.5.1
+  --output /absolute/path/to/payload-v2.5.2
 ```
 
 组装器要求正式 `service.py`、其 `server.py` 运行依赖、`backup.py`、
@@ -43,7 +43,7 @@ python3 -m v2.installer.build_runtime \
   --python-embed-zip /absolute/path/to/python-3.13.14-embed-amd64.zip \
   --wheelhouse /absolute/path/to/verified-wheels \
   --lock-file /absolute/path/to/v2/backend/requirements-win-amd64.lock \
-  --output /absolute/path/to/runtime-v2.5.1
+  --output /absolute/path/to/runtime-v2.5.2
 ```
 
 输出目录必须不存在。正式 `Bundle.load` 还要求 lock 摘要和包含 provenance 在内的
@@ -73,7 +73,7 @@ wheel 文件冲突、路径穿越、链接、`.data` 特殊安装布局和许可
 python3 -m v2.installer.build_package \
   --payload-root /absolute/path/to/payload \
   --runtime-root /absolute/path/to/runtime \
-  --output /absolute/path/to/会议室预约系统-V2.5.1-安装包.zip
+  --output /absolute/path/to/会议室预约系统-V2.5.2-安装包.zip
 ```
 
 构建器生成 ZIP、外部 SHA-256、发布清单、制品级 SBOM、第三方许可证说明和 runtime
@@ -81,7 +81,7 @@ python3 -m v2.installer.build_package \
 CPython/Python 依赖及前端 package-lock 中的生产依赖；runtime provenance 仍与 ZIP 内
 同名材料逐字节一致。所有侧车哈希、正式 package-lock 摘要都写入内外清单。payload、runtime、`install.py` 和
 `installer_core.py` 均有文件级和树级 SHA-256 清单并反向加载验证。ZIP 顶层
-只有零参数 `安装V2.5.1.bat`、安装说明和 `_V2安装工具`。SHA-256 只能证明与
+只有零参数 `安装V2.5.2.bat`、安装说明和 `_V2安装工具`。SHA-256 只能证明与
 已知摘要一致，不能代替代码签名、上游制品签名复核或可信发布渠道。
 构建时还会要求 payload 中随正式后端交付的 `requirements-win-amd64.lock` 与
 runtime 内 lock 逐字节一致，并验证 payload 内前端组件证据及 package-lock SHA，
@@ -143,9 +143,9 @@ SBOM、许可说明和 runtime provenance。
 
 ```bash
 python3 -m v2.installer.build_update_package \
-  --payload-root /absolute/path/to/payload-v2.5.1 \
-  --runtime-root /absolute/path/to/runtime-v2.5.1 \
-  --output /absolute/path/to/会议室预约系统-V2.5.1-累计升级包.zip
+  --payload-root /absolute/path/to/payload-v2.5.2 \
+  --runtime-root /absolute/path/to/runtime-v2.5.2 \
+  --output /absolute/path/to/会议室预约系统-V2.5.2-累计升级包.zip
 ```
 
 首个支持矩阵只包含最终冻结的 V2.1.0。`update_core.py` 只从明确路径
@@ -189,8 +189,8 @@ python -m v2.installer.build_macos_package \
 
 # 3) 从已校验 zip 生成 DMG 并反向核对内容
 python -m v2.installer.build_macos_dmg \
-  --from-zip /absolute/path/to/output/会议室预约系统-V2.5.1-macOS-arm64.zip \
-  --output /absolute/path/to/output/会议室预约系统-V2.5.1-macOS-arm64.dmg
+  --from-zip /absolute/path/to/output/会议室预约系统-V2.5.2-macOS-arm64.zip \
+  --output /absolute/path/to/output/会议室预约系统-V2.5.2-macOS-arm64.dmg
 ```
 
 zip 是字节级可复现事实源（CI 候选车道做两次独立构建 `cmp`）；DMG 只做内容级

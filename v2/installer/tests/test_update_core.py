@@ -87,7 +87,7 @@ class UpdateCoreTests(unittest.TestCase):
             for record in records_for_tree(root):
                 relative = f"_程序文件/{name}/{record['path']}"
                 files[relative] = root.joinpath(*str(record["path"]).split("/")).read_bytes()
-        files["_程序文件/app/service.py"] = b"# V2.5.1 updated service\n"
+        files["_程序文件/app/service.py"] = b"# V2.5.2 updated service\n"
         records = tuple(
             {
                 "path": relative,
@@ -107,8 +107,8 @@ class UpdateCoreTests(unittest.TestCase):
             "schema": 1,
             "kind": "v2-cumulative-update",
             "product_generation": 2,
-            "version": "2.5.1",
-            "release": "V2.5.1",
+            "version": "2.5.2",
+            "release": "V2.5.2",
         }
         return UpdateBundle(
             tool_root=self.root,
@@ -455,12 +455,12 @@ class UpdateCoreTests(unittest.TestCase):
             health_probe=None,
         ).run()
         self.assertEqual(result.source_version, "2.1.0")
-        self.assertEqual(result.target_version, "2.5.1")
-        self.assertEqual((self.install_root / VERSION_FILE).read_text().strip(), "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
+        self.assertEqual((self.install_root / VERSION_FILE).read_text().strip(), "2.5.2")
         self.assertEqual(unknown.read_bytes(), b"customer-data")
         self.assertEqual(
             (self.install_root / "_程序文件" / "app" / "service.py").read_bytes(),
-            b"# V2.5.1 updated service\n",
+            b"# V2.5.2 updated service\n",
         )
         self.assertFalse(controller.running)
         self.assertTrue(result.receipt_path.is_file())
@@ -532,7 +532,7 @@ class UpdateCoreTests(unittest.TestCase):
             online_backup=None,
             health_probe=None,
         ).run()
-        self.assertEqual(result.target_version, "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
         # Windows 上 app/runtime 由 os.replace 换入时只带继承 ACL，
         # 必须先重固化受保护 DACL 再进入 verify_security。
         self.assertEqual(events, ["verify", "apply", "verify", "verify"])
@@ -675,7 +675,7 @@ class UpdateCoreTests(unittest.TestCase):
             online_backup=None,
             health_probe=None,
         ).run()
-        self.assertEqual(result.target_version, "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
         self.assertFalse(list(program.glob(".update-displaced-*")))
 
     def test_windows_controller_reapplies_exact_policy_to_public_and_private_roots(self) -> None:
@@ -993,7 +993,7 @@ try {
             health_probe=lambda identity: events.append("health-passed"),
         ).run()
 
-        self.assertEqual(result.target_version, "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
         self.assertEqual(
             events,
             [
@@ -1028,7 +1028,7 @@ try {
         restore.assert_not_called()
         self.assertEqual(
             (self.install_root / "_程序文件/app/service.py").read_bytes(),
-            b"# V2.5.1 updated service\n",
+            b"# V2.5.2 updated service\n",
         )
 
     def test_same_package_rerun_recovers_an_interrupted_precommit_transaction(self) -> None:
@@ -1101,8 +1101,8 @@ try {
             recovery_events[:4],
             ["stop-fail-closed", "apply", "verify", "restore"],
         )
-        self.assertEqual(result.target_version, "2.5.1")
-        self.assertEqual(load_v2_identity(self.install_root).version, "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
+        self.assertEqual(load_v2_identity(self.install_root).version, "2.5.2")
         self.assertTrue(recovery_controller.running)
 
     def test_service_stopped_recovery_reverifies_before_restoring_run_state(self) -> None:
@@ -1238,7 +1238,7 @@ try {
         ).run()
 
         self.assertEqual(events[:4], ["stop", "apply", "verify", "restore"])
-        self.assertEqual(result.target_version, "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
         self.assertEqual(unknown.read_bytes(), b"before")
         self.assertEqual((data / "install_id").read_bytes(), install_id_before)
         self.assertTrue(controller.running)
@@ -1314,7 +1314,7 @@ try {
             json.loads((self.install_root / INSTALL_INFO).read_text(encoding="utf-8"))[
                 "installed_version"
             ],
-            "2.5.1",
+            "2.5.2",
         )
         self.assertEqual((self.install_root / VERSION_FILE).read_text().strip(), "2.1.0")
 
@@ -1325,8 +1325,8 @@ try {
             online_backup=None,
             health_probe=None,
         ).run()
-        self.assertEqual(result.target_version, "2.5.1")
-        self.assertEqual(load_v2_identity(self.install_root).version, "2.5.1")
+        self.assertEqual(result.target_version, "2.5.2")
+        self.assertEqual(load_v2_identity(self.install_root).version, "2.5.2")
         self.assertTrue(controller.running)
 
     def test_committed_rerun_never_rolls_back_new_data_and_restores_run_state(self) -> None:
@@ -1355,7 +1355,7 @@ try {
         interrupted._restore = failed_rollback
         with self.assertRaises(UpdateRollbackError):
             interrupted.run()
-        self.assertEqual(load_v2_identity(self.install_root).version, "2.5.1")
+        self.assertEqual(load_v2_identity(self.install_root).version, "2.5.2")
 
         recovery_events: list[str] = []
         controller.capture_and_stop = lambda identity: (  # type: ignore[method-assign]
@@ -1378,7 +1378,7 @@ try {
             online_backup=None,
             health_probe=None,
         ).run()
-        self.assertEqual(result.source_version, "2.5.1")
+        self.assertEqual(result.source_version, "2.5.2")
         self.assertEqual(new_data.read_bytes(), b"created-after-commit")
         self.assertTrue(controller.running)
         self.assertEqual(
@@ -1522,7 +1522,7 @@ class UpdateEntryElevationTests(unittest.TestCase):
                 return UpdateResult(
                     install_root=self.install_root,
                     source_version="2.1.0",
-                    target_version="2.5.1",
+                    target_version="2.5.2",
                     receipt_path=self.install_root / "receipt.json",
                 )
 

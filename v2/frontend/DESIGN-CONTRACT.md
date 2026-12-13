@@ -1,25 +1,35 @@
 # Frozen V2 UI reference
 
-> **V2.5.1 current authority.** This file preserves both current visual constraints and
+> **V2.5.2 current authority.** This file preserves both current visual constraints and
 > dated prototype evidence. For production behavior, the source of truth is
 > `src/App.jsx`, the ordered styles under `src/styles/`, the current executable tests
 > under `tests/`, `../docs/API-CONTRACT.md`, `../docs/PRODUCT-CONTRACT.md`, and
 > `design-qa.md`. Use `npm run check` for the current front-end gate.
 >
-> The prototype-era sections below are historical inputs, not runnable V2.5.1 setup or
+> The prototype-era sections below are historical inputs, not runnable V2.5.2 setup or
 > packaging instructions. Query-string demos and synthetic-memory behavior described
 > there do not exist in the production entry, which consumes the same-origin Flask
 > `/api/v1` contract. The V2.5-era rail refinement and the dated production addenda from
 > 2026-08-17 onward remain current visual constraints where they agree with the
 > production sources and current product/API contracts.
 
-## Prototype-era source instructions (historical; do not execute for V2.5.1)
+## V2.5.2 synchronization
+
+- Refresh the shared calendar, personal bookings, and handover state in place. Background
+  updates preserve the selected date, scroll position, focus, filters, and unsaved drafts.
+  An open edit form keeps its original revision until the user resolves any conflict.
+- Opening 工作交接 directly from the calendar loads its own data. The incoming count and
+  list reflect the same pending requests, independent of notification preferences.
+- A new history search, filter, or month takes precedence over pending pagination.
+  Discard obsolete responses and release the old pagination control.
+
+## Prototype-era source instructions (historical; do not execute for V2.5.2)
 
 The following paragraphs record how the earlier synthetic prototype was operated and
 reviewed. They are retained to explain design decisions, not to direct current work.
 
 The former Sites handoff files `.openai/hosting.json`, `worker/index.js`,
-`scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` are not V2.5.1
+`scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` are not V2.5.2
 requirements. Do not recreate or preserve them for current packaging. Likewise,
 `src/prototype-model.js`, `npm run test:prototype`, and `npm run test:sites` are
 historical references, not current source paths or commands. Current work uses the
@@ -148,7 +158,7 @@ screenshots below; they do not override the current production sources.
   the now-retired `src/prototype-model.js`, the unaffected numbered screenshots in
   `qa/v2-ui-refreeze-2026-08-09/`, and the four shared-calendar amendment screenshots
   in `qa/v2-calendar-shared-details-2026-08-09/`. The old calendar-visibility
-  screenshots `24`–`26` are historical only. Current V2.5.1 production authority is
+  screenshots `24`–`26` are historical only. Current V2.5.2 production authority is
   defined at the top of this document; this snapshot remains design rationale.
 - The frozen page set includes login and five login outcomes; the continuous first-run setup flow; user management; system status; the unauthenticated LAN public display; appointment calendar, personal bookings, history, room management, and personal settings; plus loading, empty, saving, validation, success, conflict, offline, expired-session, and unauthorized states.
 - Personal settings are limited to name, department, default duration, default recording room, default tag, personal tags, booking-change notification, booking reminder, browser-scoped default landing view, and the personal external-reminder template defined above. Saving updates the current-user profile and server-backed preferences; default duration, room, and tag are consumed only by eligible blank create flows. Phone, email, avatar upload/camera, and password actions are absent. Both web reminders explicitly say they work only while the page is open; external reminder copy remains a manual clipboard action.
@@ -162,7 +172,7 @@ screenshots below; they do not override the current production sources.
 - Informational text tokens meet at least 4.5:1 on the main warm canvas; meaningful status/tag/health dots have a contrasting outline. At 1024×720, an open user drawer preserves the selected user's role/status preview; 720px-high booking controls remain at least 44px; a three-room calendar fits the 852px schedule viewport without an 8px horizontal scrollbar or document overflow. Calendars with more rooms may scroll inside the schedule viewport while the document itself remains fixed to the viewport.
 - The frozen desktop support set is 1024×720, 1280×720, 1440×900, and 1920×1080. The existing 960px, 720px, and 620px rules are defensive fallbacks that prevent severe clipping when a desktop window is narrowed; they are not acceptance targets and do not establish mobile or tablet support. Mobile product redesign remains outside this contract.
 - The retired prototype used `npm run test:prototype` for its synthetic contracts and
-  `npm run test:sites` for a Sites handoff. Neither command is a current V2.5.1 gate;
+  `npm run test:sites` for a Sites handoff. Neither command is a current V2.5.2 gate;
   use `npm run check` (which includes the current tests and production build).
 - All content and state remain synthetic React memory. This snapshot authorizes no deployment and no connection to Flask, API, SQLite, production/customer data, secrets, backup services, notification services, or an AI experiment area. Final audit evidence and verification details are recorded in `design-qa.md`; do not claim backend, authentication, authorization, real concurrency, real networking, TV hardware, or customer-data acceptance from this prototype.
 

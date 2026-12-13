@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import ipaddress
 import secrets
 import time
@@ -525,11 +526,36 @@ def logout():
     return jsonify({"authenticated": False, "csrfToken": csrf_token()})
 
 
+def _sync_revision(db, user_id: str) -> str:
+    # A read-only, per-account change marker. Never expose global write counts.
+    row = db.execute("SELECT value FROM app_meta WHERE key = 'data_sequence'").fetchone()
+    if row is None or not row[0].isascii() or not row[0].isdigit():
+        raise ApiError(503, "DATABASE_UNAVAILABLE", "数据序号异常，请联系管理员")
+    key = str(current_app.config["SECRET_KEY"]).encode("utf-8")
+    message = f"booking-sync\0{user_id}\0{row[0]}".encode("utf-8")
+    return hmac.digest(key, message, "sha256").hex()
+
+
+@bp.get("/sync")
+@login_required
+def sync_state():
+    user_id = current_user()["id"]
+    now = local_now()
+    return jsonify({
+        "revision": _sync_revision(get_db(), user_id),
+        "serverDate": now.date().isoformat(),
+        "serverTime": now.strftime("%H:%M:%S"),
+        "userId": user_id,
+    })
+
+
 @bp.get("/bootstrap")
 @login_required
 def bootstrap():
     db = get_db()
     user = current_user()
+    # Read first so a concurrent write during bootstrap triggers the next sync.
+    sync_revision = _sync_revision(db, user["id"])
     now = local_now()
     room_query = "SELECT * FROM rooms"
     if user["role"] != "admin":
@@ -563,6 +589,7 @@ def bootstrap():
     return jsonify(
         {
             "productVersion": current_app.config["PRODUCT_VERSION"],
+            "syncRevision": sync_revision,
             "serverDate": now.date().isoformat(),
             "serverTime": now.strftime("%H:%M:%S"),
             "currentUser": serialize_user(user),

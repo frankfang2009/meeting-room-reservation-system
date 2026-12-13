@@ -20,11 +20,20 @@ _LOGIN_ATTEMPTS: "OrderedDict[str, deque[float]]" = OrderedDict()
 _LOGIN_LOCK = threading.RLock()
 _LOGIN_BUCKET_LIMIT = 4096
 _PASSIVE_SESSION_PATHS = {
+    "/api/v1/sync",
     "/api/v1/reminders/due",
     "/api/v1/rooms",
     "/api/v1/admin/system",
     "/api/v1/admin/audit",
     "/api/v1/admin/tokens",
+}
+# Only these normally interactive reads may also run as background refreshes.
+_BACKGROUND_READ_PATHS = {
+    "/api/v1/bootstrap",
+    "/api/v1/reservations",
+    "/api/v1/reservations/upcoming",
+    "/api/v1/reservations/history",
+    "/api/v1/handover-requests",
 }
 
 
@@ -81,6 +90,11 @@ def current_user() -> Optional[dict[str, Any]]:
     if not user_id or not session_version:
         g.current_user = None
         return None
+    background_user = request.headers.get("X-Background-User") if request.method == "GET" else None
+    if background_user is not None and background_user != user_id:
+        # Another tab changed accounts. The header can only restrict a signed
+        # session, never choose its user. Leave the new tab's cookie untouched.
+        raise ApiError(401, "SESSION_REQUIRED", "登录账号已变化，请重新登录")
     issued_at = session.get("_issued_at")
     last_active_at = session.get("_last_active_at")
     now = _session_clock()
@@ -121,7 +135,11 @@ def current_user() -> Optional[dict[str, Any]]:
         g.current_user = None
         g.session_expired = True
         return None
-    if request.method != "GET" or request.path not in _PASSIVE_SESSION_PATHS:
+    passive = request.method == "GET" and (
+        request.path in _PASSIVE_SESSION_PATHS
+        or (background_user is not None and request.path in _BACKGROUND_READ_PATHS)
+    )
+    if not passive:
         session["_last_active_at"] = now
     g.current_user = dict(row)
     return g.current_user

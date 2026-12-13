@@ -40,6 +40,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { api, unwrapItems } from "./api.js";
+import { createScheduleTracker, useScheduleSync } from "./schedule-sync.js";
 import { createExclusiveGuard, createLatestRequestGuard, createLifetimeGuard } from "./async-guards.js";
 import { readAuthenticatedContext, reauthenticateContext, scopedAppKey } from "./auth-flow.js";
 import {
@@ -59,6 +60,7 @@ import {
 } from "./features/admin/validation.js";
 import { RoomAdminForm, RoomDeleteBlocked, RoomDeleteConfirmation, UserAdminForm } from "./features/admin/AdminForms.jsx";
 import { IdleState } from "./features/idle/IdleState.jsx";
+import { createHistoryPager } from "./features/history/pager.js";
 import { PersonalCenter } from "./features/profile/PersonalCenter.jsx";
 import { DataCenter } from "./features/reports/DataCenter.jsx";
 import { HelpCenter } from "./features/help/HelpCenter.jsx";
@@ -288,12 +290,12 @@ function toApiTimestamp(value) {
   return Number.isNaN(timestamp.getTime()) ? "" : timestamp.toISOString();
 }
 
-async function fetchAllReservations(dateFrom, dateTo = dateFrom, { signal } = {}) {
+async function fetchAllReservations(dateFrom, dateTo = dateFrom, options = {}) {
   const items = [];
   const seenCursors = new Set();
   let cursor = "";
   do {
-    const page = await api.getReservations(dateFrom, dateTo, { pageSize: 100, cursor, signal });
+    const page = await api.getReservations(dateFrom, dateTo, { pageSize: 100, cursor, ...options });
     items.push(...unwrapItems(page));
     cursor = page?.nextCursor || "";
     if (cursor && seenCursors.has(cursor)) throw new Error("预约分页游标重复");
@@ -1019,9 +1021,9 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
   const [bookings, setBookings] = useState([]);
   const [calendarDataDate, setCalendarDataDate] = useState("");
   const [upcoming, setUpcoming] = useState([]);
-  const [historySections, setHistorySections] = useState([]);
-  const [historyPage, setHistoryPage] = useState({ nextCursor: null, pageSize: 50, total: 0 });
-  const [historyLoadingMore, setHistoryLoadingMore] = useState("");
+  const [historyState, setHistoryState] = useState({ sections: [], loading: true, loadingMore: "" });
+  const { sections: historySections, loadingMore: historyLoadingMore } = historyState;
+  const historyPage = historySections[0] || { total: 0 };
   const [historyMonth, setHistoryMonth] = useState(() => monthKey(initialBusinessDate));
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyScope, setHistoryScope] = useState("unit");
@@ -1038,7 +1040,7 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
   const [saveState, setSaveState] = useState("idle");
   const [conflict, setConflict] = useState(null);
   const [conflictCheck, setConflictCheck] = useState({ busy: false, message: "" });
-  const [loading, setLoading] = useState({ bootstrap: true, calendar: true, mine: true, history: true });
+  const [loading, setLoading] = useState({ bootstrap: !initialBootstrap, calendar: true, mine: true });
   const [networkOffline, setNetworkOffline] = useState(false);
   const [expiredDraftStatus, setExpiredDraftStatus] = useState(null);
   const sessionExpired = expiredDraftStatus !== null;
@@ -1098,6 +1100,8 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
   const [arrivalNotice, setArrivalNotice] = useState(null);
   const seenUpcomingIdsRef = useRef(new Set());
   const reminderPollFailedRef = useRef(false);
+  const syncFailedRef = useRef(false);
+  const [syncTracker] = useState(() => createScheduleTracker(initialBootstrap));
   const [preservedDraft, setPreservedDraft] = useState(null);
   const [calendarEnterDirection, setCalendarEnterDirection] = useState("");
   const mainRef = useRef(null);
@@ -1109,7 +1113,6 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
   const calendarRequestRef = useRef(0);
   const calendarAbortRef = useRef(null);
   const calendarDataDateRef = useRef("");
-  const historyRequestRef = useRef(0);
   const dueRemindersRequestRef = useRef(0);
   const historyUserSelectRef = useRef(null);
   const auditRequestRef = useRef(0);
@@ -1132,7 +1135,7 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
     userId: currentUser?.id,
   };
   const permissions = bootstrap?.permissions || {};
-  const settings = bootstrap?.settings || { workStart: "08:30", workEnd: "17:30", slotMinutes: 30, maxDurationMinutes: 180 };
+  const [settings, setSettings] = useState(initialBootstrap.settings);
   const businessClock = useMemo(
     () => projectServerClock(businessClockAnchor, businessClockTick),
     [businessClockAnchor, businessClockTick],
@@ -1276,6 +1279,7 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       });
       setBusinessClockTick(receivedAt);
       setRooms(value.rooms || []);
+      setSettings(value.settings);
       setUsers(value.users || []);
       setBookingRooms(new Set((value.rooms || []).map((room) => room.id)));
       setBookingTags(new Set([...(value.globalTags || []), ...(value.personalTags || [])].map((tag) => tag.id)));
@@ -1328,13 +1332,14 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       setNetworkOffline(false);
     } catch (error) {
       if (error?.name === "AbortError" || calendarRequestRef.current !== requestNumber) return;
+      syncTracker.invalidate("calendar");
       handleError(error, "无法读取预约日历");
     } finally {
       if (calendarRequestRef.current === requestNumber) {
         setLoading((current) => ({ ...current, calendar: false }));
       }
     }
-  }, [currentDate, handleError]);
+  }, [currentDate, handleError, syncTracker]);
 
   const loadUpcoming = useCallback(async () => {
     const requestNumber = upcomingRequests.next();
@@ -1345,51 +1350,36 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       setUpcoming(unwrapItems(result));
     } catch (error) {
       if (!upcomingRequests.isCurrent(requestNumber)) return;
+      syncTracker.invalidate("mine");
       handleError(error, "无法读取我的预约");
     } finally {
       if (upcomingRequests.isCurrent(requestNumber)) {
         setLoading((current) => ({ ...current, mine: false }));
       }
     }
-  }, [handleError, upcomingRequests]);
+  }, [handleError, upcomingRequests, syncTracker]);
 
-  const loadHistory = useCallback(async ({ append = false, cursor = "", month = historyMonth } = {}) => {
-    const requestNumber = historyRequestRef.current + 1;
-    historyRequestRef.current = requestNumber;
-    if (append) setHistoryLoadingMore(month);
-    else setLoading((current) => ({ ...current, history: true }));
+  const historyPager = useMemo(() => createHistoryPager(api.getHistory, setHistoryState), []);
+  const historyFilters = useMemo(() => ({
+    month: historyMonth,
+    ownerId: role === "admin" ? (historyScope === "mine" ? currentUser.id : historyOwner) : undefined,
+    roomId: historyRoom,
+    status: historyStatus,
+    tagId: historyTag,
+    query: historyQuery.trim(),
+  }), [currentUser.id, historyMonth, historyOwner, historyQuery, historyRoom, historyScope, historyStatus, historyTag, role]);
+
+  const loadHistory = useCallback(async (options) => {
     try {
-      const result = await api.getHistory({ month, ownerId: role === "admin" ? (historyScope === "mine" ? currentUser.id : historyOwner) : undefined, roomId: historyRoom, status: historyStatus, tagId: historyTag, query: historyQuery.trim(), pageSize: 50, cursor });
-      if (historyRequestRef.current !== requestNumber) return;
-      const nextItems = unwrapItems(result);
-      const [year, monthNumber] = month.split("-").map(Number);
-      const nextSection = {
-        id: month,
-        label: `${year}年${monthNumber}月`,
-        items: nextItems,
-        nextCursor: result?.nextCursor || null,
-        pageSize: Number(result?.pageSize || 50),
-        total: Number(result?.total || nextItems.length),
-      };
-      setHistorySections((current) => {
-        if (!append) return [nextSection];
-        const existingIndex = current.findIndex((section) => section.id === month);
-        if (existingIndex < 0) return [...current, nextSection];
-        return current.map((section, index) => index === existingIndex ? {
-          ...nextSection,
-          items: [...new Map([...section.items, ...nextItems].map((booking) => [booking.id, booking])).values()],
-        } : section);
-      });
-      if (month === historyMonth) setHistoryPage({ nextCursor: nextSection.nextCursor, pageSize: nextSection.pageSize, total: nextSection.total });
+      await historyPager.load(historyFilters, options);
     } catch (error) {
-      if (historyRequestRef.current === requestNumber) handleError(error, "无法读取预约记录");
-    } finally {
-      if (historyRequestRef.current === requestNumber) {
-        if (append) setHistoryLoadingMore("");
-        else setLoading((current) => ({ ...current, history: false }));
-      }
+      syncTracker.invalidate("history");
+      handleError(error, "无法读取预约记录");
     }
-  }, [currentUser.id, handleError, historyMonth, historyOwner, historyQuery, historyRoom, historyScope, historyStatus, historyTag, role]);
+  }, [handleError, historyFilters, historyPager, syncTracker]);
+
+  const refreshVisibleHistory = useCallback(({ backgroundUser, signal }) =>
+    historyPager.refresh({ backgroundUser, signal }), [historyPager]);
 
   const loadMoreHistory = useCallback((section) => {
     if (!section?.nextCursor || historyLoadingMore) return;
@@ -1410,10 +1400,6 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
   useEffect(() => { if (bootstrap) loadCalendar(); }, [bootstrap, loadCalendar]);
   useEffect(() => { if (bootstrap) loadUpcoming(); }, [bootstrap, loadUpcoming]);
   useEffect(() => { if (bootstrap) loadHistory(); }, [bootstrap, loadHistory]);
-  useEffect(() => {
-    if (bootstrap && activeView === "mine" && !sessionExpired) refreshHandoverBoard();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeView, bootstrap, sessionExpired]);
   useEffect(() => {
     if (drawer?.type !== "handover") return undefined;
     let cancelled = false;
@@ -1442,11 +1428,12 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
     const timer = window.setInterval(() => loadRooms({ silent: true }), 30000);
     return () => window.clearInterval(timer);
   }, [activeView, loadRooms, permissions.manageRooms]);
-  const refreshDueReminders = useCallback(async () => {
+  const refreshDueReminders = useCallback(async (signal) => {
     const requestNumber = dueRemindersRequestRef.current + 1;
     dueRemindersRequestRef.current = requestNumber;
     try {
-      const items = unwrapItems(await api.getDueReminders());
+      const items = unwrapItems(await api.getDueReminders({ backgroundUser: currentUser.id, signal }));
+      if (signal?.aborted || sessionClosedRef.current || !sessionLifetime.isActive()) return false;
       if (dueRemindersRequestRef.current !== requestNumber) return false;
       const changes = items.filter((item) => item.kind === "change");
       const upcoming = items.filter((item) => item.kind === "upcoming");
@@ -1466,7 +1453,11 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       }
       return true;
     } catch (error) {
-      if (dueRemindersRequestRef.current !== requestNumber) return false;
+      if (signal?.aborted || !sessionLifetime.isActive() || dueRemindersRequestRef.current !== requestNumber) return false;
+      if (error?.status === 401 || error?.code === "SYSTEM_RECOVERY_REQUIRED") {
+        handleError(error);
+        return false;
+      }
       // 连续失败只提示一次，成功后复位；避免每 60 秒的错误弹窗刷屏。
       if (!reminderPollFailedRef.current) {
         reminderPollFailedRef.current = true;
@@ -1474,8 +1465,9 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       }
       return false;
     }
-  }, [bootstrap, handleError]);
+  }, [bootstrap, currentUser.id, handleError, sessionLifetime]);
   useEffect(() => {
+    if (sessionExpired) return undefined;
     // 交接请求是待办而非通知：即使两项提醒开关全关也保持轮询。
     let cancelled = false;
     const check = async () => {
@@ -1492,7 +1484,71 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [refreshDueReminders]);
+  }, [refreshDueReminders, sessionExpired]);
+  useScheduleSync({
+    tracker: syncTracker, userId: currentUser.id, view: activeView,
+    day: dateKey(currentDate), editing: Boolean(drawer), expired: sessionExpired,
+    async onSnapshot(snapshot, options, synchronize) {
+      const { signal } = options;
+      const valid = () => !signal.aborted && !sessionClosedRef.current && sessionLifetime.isActive();
+      if (!valid()) return;
+      const receivedAt = Date.now();
+      setBusinessClockAnchor({ serverDate: snapshot.serverDate, serverTime: snapshot.serverTime, receivedAt });
+      setBusinessClockTick(receivedAt);
+      await synchronize(snapshot, {
+        view: activeView, editing: Boolean(drawer), offline: networkOffline, signal,
+      }, {
+        handovers: () => refreshHandoverBoard(signal),
+        reminders: () => refreshDueReminders(signal),
+        history: () => refreshVisibleHistory(options),
+        async context() {
+          if (loading.bootstrap) return false;
+          const next = await api.getBootstrap(options);
+          if (!valid()) return false;
+          validateAuthenticatedContext(session, next);
+          setRooms(next.rooms);
+          setSettings(next.settings);
+          // Include new rooms only when the user had all rooms selected.
+          setBookingRooms((selected) => {
+            const all = rooms.every((room) => selected.has(room.id));
+            return new Set(next.rooms.filter((room) => all || selected.has(room.id)).map((room) => room.id));
+          });
+          return true;
+        },
+        async calendar() {
+          if (loading.calendar) return false;
+          const day = dateKey(currentDate);
+          const requestNumber = calendarRequestRef.current;
+          const items = await fetchAllReservations(day, day, options);
+          if (!valid() || requestNumber !== calendarRequestRef.current) return false;
+          setBookings(items);
+          calendarDataDateRef.current = day;
+          setCalendarDataDate(day);
+          setNetworkOffline(false);
+          return true;
+        },
+        async mine() {
+          if (loading.mine) return false;
+          const requestNumber = upcomingRequests.next();
+          const items = unwrapItems(await api.getUpcoming(options));
+          if (!valid() || !upcomingRequests.isCurrent(requestNumber)) return false;
+          setUpcoming(items);
+          return true;
+        },
+      });
+      if (valid()) syncFailedRef.current = false;
+    },
+    onFailure(error) {
+      if (sessionClosedRef.current || !sessionLifetime.isActive()) return;
+      if (error?.status === 401 || error?.code === "SYSTEM_RECOVERY_REQUIRED") {
+        handleError(error);
+      } else if (!syncFailedRef.current) {
+        syncFailedRef.current = true;
+        handleError(error, "暂时无法同步预约，稍后自动重试");
+      }
+    },
+  });
+
   useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToastState(null), 4200);
@@ -2020,15 +2076,18 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
     if (await acknowledgeNotices([item])) openDetails(item);
   }
 
-  async function refreshHandoverBoard() {
+  async function refreshHandoverBoard(signal) {
     const requestNumber = handoverRequests.next();
     try {
-      const result = await api.getHandoverRequests();
-      if (!handoverRequests.isCurrent(requestNumber)) return;
+      const result = await api.getHandoverRequests({ backgroundUser: currentUser.id, signal });
+      if (signal?.aborted || !sessionLifetime.isActive() || !handoverRequests.isCurrent(requestNumber)) return false;
       setHandoverBoard(result);
+      return true;
     } catch (error) {
-      if (!handoverRequests.isCurrent(requestNumber)) return;
+      if (signal?.aborted || !sessionLifetime.isActive() || !handoverRequests.isCurrent(requestNumber)) return false;
+      if (signal) throw error;
       handleError(error, "无法读取交接请求");
+      return false;
     }
   }
 
@@ -2325,7 +2384,7 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
       <footer className="history-filter-footer"><button type="button" onClick={resetHistoryFilters}><ArrowClockwise size={16} />重置筛选</button><span>共 {historyPage.total} 条记录</span></footer>
     </div>}</div></div></header>
       <div className="history-layout"><div className="history-month-nav" aria-label="历史月份"><button className="history-month-step" aria-label="上一个月" disabled={historyMonth <= historyMonths.at(-1).id} onClick={() => stepMonth(-1)}><CaretLeft size={21} /></button><button className="history-month-step" aria-label="下一个月" disabled={historyMonth >= historyMonths[0].id} onClick={() => stepMonth(1)}><CaretRight size={21} /></button><div className="history-month-select"><button ref={historyMonthPopover.triggerRef} className="history-month-button" aria-label={`选择月份，当前${selectedMonthLabel}`} aria-expanded={historyMonthOpen} aria-haspopup="true" onClick={() => setHistoryMonthOpen((open) => !open)}><span>{selectedMonthLabel}</span><CaretDown size={17} /></button>{historyMonthOpen && <div ref={historyMonthPopover.popoverRef} className="history-month-menu" role="group" aria-label="可选月份">{historyMonths.map((month) => <button className={month.id === historyMonth ? "selected" : ""} aria-pressed={month.id === historyMonth} key={month.id} onClick={() => { setHistoryMonth(month.id); historyMonthPopover.closeAndRestoreFocus(); }}>{month.label}</button>)}</div>}</div><span className="history-count">{historyPage.total} 场</span></div>
-        <section className="history-list">{loading.history ? <div className="history-skeleton" role="status" aria-label="正在读取预约记录">{[0, 1, 2, 3, 4].map((row) => <div className="history-skeleton-row" aria-hidden="true" key={row}><span className="day" /><span className="body"><i className="line" /><i className="case" /></span></div>)}</div> : history.length ? <>{historySections.map((section, sectionIndex) => <div className="history-month-section" key={section.id}>{sectionIndex > 0 && <div className="history-month-divider" role="separator">{section.label}</div>}{section.items.map((booking) => <button className={`history-row ${booking.status === "cancelled" ? "cancelled" : ""}`} key={booking.id} onClick={() => openDetails(booking, true)}><span className="history-date-anchor"><strong>{String(parseDate(booking.date).getDate()).padStart(2, "0")}</strong><small>{relativeDayLabel(booking.date, businessClock.date) || dateLabel(booking.date).split("· ")[1]}</small></span><span className="history-booking-summary"><strong><span className="history-time">{booking.start}–{booking.end}</span><i aria-hidden="true">·</i><span className="history-room">{booking.roomName}</span></strong><small>{booking.caseNumber}</small></span><span className={`history-row-end ${booking.status === "cancelled" ? "cancelled" : ""}`} style={tagStyle(tagFor(booking))}><span className="history-statuses">{booking.status === "cancelled" && <span className="history-cancelled-status">已取消</span>}{booking.status === "active" && booking.handoverState && <span className={`history-handover-status ${booking.handoverState}`}>{booking.handoverState === "pending" ? "交接中" : "已交接"}</span>}{booking.status !== "cancelled" && !booking.handoverState && <i className="history-tag-dot" aria-hidden="true" />}</span><CaretRight size={23} /></span></button>)}{section.nextCursor && <button className="history-more" type="button" disabled={Boolean(historyLoadingMore)} onClick={() => loadMoreHistory(section)}>{historyLoadingMore === section.id ? <><CircleNotch className="spin" size={17} />正在加载</> : `加载更多 · 已显示 ${section.items.length} / ${section.total}`}</button>}</div>)}</> : historyFiltersActive ? <div className="history-empty history-filter-empty" role="status"><p>没有符合条件的记录</p><button type="button" onClick={resetHistoryFilters}>清除筛选</button></div> : <IdleState
+        <section className="history-list">{historyState.loading ? <div className="history-skeleton" role="status" aria-label="正在读取预约记录">{[0, 1, 2, 3, 4].map((row) => <div className="history-skeleton-row" aria-hidden="true" key={row}><span className="day" /><span className="body"><i className="line" /><i className="case" /></span></div>)}</div> : history.length ? <>{historySections.map((section, sectionIndex) => <div className="history-month-section" key={section.id}>{sectionIndex > 0 && <div className="history-month-divider" role="separator">{section.label}</div>}{section.items.map((booking) => <button className={`history-row ${booking.status === "cancelled" ? "cancelled" : ""}`} key={booking.id} onClick={() => openDetails(booking, true)}><span className="history-date-anchor"><strong>{String(parseDate(booking.date).getDate()).padStart(2, "0")}</strong><small>{relativeDayLabel(booking.date, businessClock.date) || dateLabel(booking.date).split("· ")[1]}</small></span><span className="history-booking-summary"><strong><span className="history-time">{booking.start}–{booking.end}</span><i aria-hidden="true">·</i><span className="history-room">{booking.roomName}</span></strong><small>{booking.caseNumber}</small></span><span className={`history-row-end ${booking.status === "cancelled" ? "cancelled" : ""}`} style={tagStyle(tagFor(booking))}><span className="history-statuses">{booking.status === "cancelled" && <span className="history-cancelled-status">已取消</span>}{booking.status === "active" && booking.handoverState && <span className={`history-handover-status ${booking.handoverState}`}>{booking.handoverState === "pending" ? "交接中" : "已交接"}</span>}{booking.status !== "cancelled" && !booking.handoverState && <i className="history-tag-dot" aria-hidden="true" />}</span><CaretRight size={23} /></span></button>)}{section.nextCursor && <button className="history-more" type="button" disabled={Boolean(historyLoadingMore)} onClick={() => loadMoreHistory(section)}>{historyLoadingMore === section.id ? <><CircleNotch className="spin" size={17} />正在加载</> : `加载更多 · 已显示 ${section.items.length} / ${section.total}`}</button>}</div>)}</> : historyFiltersActive ? <div className="history-empty history-filter-empty" role="status"><p>没有符合条件的记录</p><button type="button" onClick={resetHistoryFilters}>清除筛选</button></div> : <IdleState
           className="history-empty history-zero-state"
           Icon={ClockCounterClockwise}
           iconSize={42}
@@ -2333,7 +2392,7 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
           description="可选择其他月份查看预约记录。"
           action={{ label: "查看其他月份", variant: "outline", onClick: () => setHistoryMonthOpen(true) }}
         />}</section>
-        {!loading.history && previousHistoryMonth.id >= historyMonths.at(-1).id && <button className="more-bookings-button history-more" type="button" disabled={Boolean(historyLoadingMore)} onClick={loadPreviousHistoryMonth}>{historyLoadingMore === previousHistoryMonth.id ? <><CircleNotch className="spin" size={17} /><span>正在加载{previousHistoryMonth.label}</span></> : <><span>加载{previousHistoryMonth.label}的记录</span><CaretRight size={18} /></>}</button>}
+        {!historyState.loading && previousHistoryMonth.id >= historyMonths.at(-1).id && <button className="more-bookings-button history-more" type="button" disabled={Boolean(historyLoadingMore)} onClick={loadPreviousHistoryMonth}>{historyLoadingMore === previousHistoryMonth.id ? <><CircleNotch className="spin" size={17} /><span>正在加载{previousHistoryMonth.label}</span></> : <><span>加载{previousHistoryMonth.label}的记录</span><CaretRight size={18} /></>}</button>}
       </div>
     </main>;
   }
@@ -2533,7 +2592,7 @@ function MainApp({ session, initialBootstrap, onAuthenticatedContext, onLoggedOu
         workStart: drawer.form.workStart,
         workEnd: drawer.form.workEnd,
       });
-      setBootstrap((current) => ({ ...current, settings: saved }));
+      setSettings(saved);
       setSystem((current) => current ? { ...current, workStart: saved.workStart, workEnd: saved.workEnd } : current);
       await Promise.all([loadSystem(true), loadAudit({ silent: true })]);
       setDrawer(null);
